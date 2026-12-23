@@ -56,7 +56,7 @@ async function augment() {
     const ext = scores.reduce((a, b) => a + b, 0) / scores.length;
     const risk = Math.max(1, Math.min(99, Math.round(curRisk * .5 + ext * .5)));
     $('score').innerHTML = '<b>' + risk + '%</b> · ' + band(risk) + '（含 AbuseIPDB/Scamalytics）';
-    $('mark').style.left = 'calc(' + risk + '% - 2px)';
+    $('mark').style.left = 'calc(' + risk + '% - 2px)'; document.querySelectorAll('#grid tr').forEach(r => { if (r.cells[0].textContent === '风控值') r.cells[1].textContent = risk + '% · ' + band(risk); }); const tg = $('tags').children[1]; if (tg) { tg.textContent = band(risk); tg.className = 'tag ' + (risk > 50 ? 'bad' : risk > 25 ? 'mid' : ''); }
   }
 }
 load = async ip => { await _origLoad(ip); await augment(); };
