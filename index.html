@@ -36,3 +36,32 @@ $('scenes').innerHTML=sc.map(s=>{const n=Math.max(1,Math.min(5,s[1]));return '<t
 }catch(e){$('ip').textContent='-';$('err').textContent='查询失败：'+(e.message||e)+'，请检查 IP 后重试'}}
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')load($('q').value.trim())});load('');
 </script></body></html>
+
+<script>
+const _origLoad = load;
+async function augment() {
+  const cur = $('ip').textContent.trim();
+  if (!/^[0-9a-fA-F:.]+$/.test(cur)) return;
+  let api; try { api = await getj('/api/check?ip=' + encodeURIComponent(cur)); } catch (e) { return; }
+  const miss = ok => ok ? '查询失败' : '未配置（环境变量）';
+  const rows = [
+    ['AbuseIPDB 滥用置信度', api.abuseipdb ? api.abuseipdb.score + '% · 报告 ' + (api.abuseipdb.totalReports ?? '-') + ' 次 · ' + (api.abuseipdb.usageType || '-') : miss(api.configured && api.configured.abuseipdb)],
+    ['Scamalytics 欺诈分', api.scamalytics ? api.scamalytics.score + ' · ' + (api.scamalytics.risk || '-') + (api.scamalytics.proxy && api.scamalytics.proxy.is_proxy ? ' · 代理' : '') : miss(api.configured && api.configured.scamalytics)],
+    ['IPinfo', api.ipinfo ? [api.ipinfo.org, api.ipinfo.hostname, api.ipinfo.city, api.ipinfo.country].filter(Boolean).join(' · ') || '-' : miss(api.configured && api.configured.ipinfo)]
+  ];
+  $('checks').innerHTML += rows.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('');
+  const scores = [api.abuseipdb && api.abuseipdb.score, api.scamalytics && api.scamalytics.score].filter(v => typeof v === 'number');
+  if (scores.length) {
+    const curRisk = parseInt($('score').textContent) || 0;
+    const ext = scores.reduce((a, b) => a + b, 0) / scores.length;
+    const risk = Math.max(1, Math.min(99, Math.round(curRisk * .5 + ext * .5)));
+    $('score').innerHTML = '<b>' + risk + '%</b> · ' + band(risk) + '（含 AbuseIPDB/Scamalytics）';
+    $('mark').style.left = 'calc(' + risk + '% - 2px)';
+  }
+}
+load = async ip => { await _origLoad(ip); await augment(); };
+let _tries = 0;
+const _timer = setInterval(() => {
+  if (/^[0-9a-fA-F:.]+$/.test($('ip').textContent.trim()) || ++_tries > 20) { clearInterval(_timer); augment(); }
+}, 500);
+</script>
